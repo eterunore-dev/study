@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>税理士試験 学習タイマー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f8f7f4;
+    --card: #ffffff;
+    --text: #1a1917;
+    --muted: #6b6a64;
+    --border: #e5e4df;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 20px 16px 60px;
+    min-height: 100vh;
+  }
+
+  .app-header { text-align: center; margin-bottom: 22px; }
+  .app-title { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+  .app-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* タブ */
+  .tab-bar {
+    display: flex;
+    max-width: 480px;
+    margin: 0 auto 20px;
+    background: #eceae4;
+    border-radius: 12px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* カード共通 */
+  .subjects-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    max-width: 480px;
+    margin: 0 auto 20px;
+  }
+  .subject-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.2s;
+  }
+  .subject-card.running { box-shadow: 0 0 0 2px var(--ac); }
+  .subject-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--ac);
+    border-radius: 16px 16px 0 0;
+  }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .subject-name { font-size: 15px; font-weight: 700; }
+  .subject-badge {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 9px; border-radius: 99px;
+    background: var(--badge-bg); color: var(--badge-color);
+  }
+  .timer-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 36px; font-weight: 500;
+    letter-spacing: 0.02em; line-height: 1;
+    margin-bottom: 14px;
+  }
+  .timer-display.running-text { color: var(--ac); }
+  .hours-row {
+    display: flex; align-items: baseline;
+    gap: 4px; margin-bottom: 12px;
+  }
+  .hours-done { font-size: 22px; font-weight: 700; color: var(--ac); font-family: 'DM Mono', monospace; }
+  .hours-sep, .hours-total { font-size: 14px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .hours-unit { font-size: 12px; color: var(--muted); margin-left: 2px; }
+  .progress-area { margin-bottom: 12px; }
+  .progress-bar-track { width: 100%; height: 7px; background: var(--track-bg); border-radius: 99px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--ac); border-radius: 99px; transition: width 0.5s ease; min-width: 2px; }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .card-controls { display: flex; gap: 8px; }
+  .btn-start {
+    flex: 1; padding: 9px 0;
+    border: none; border-radius: 10px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    background: var(--ac); color: #fff;
+  }
+  .btn-start:hover { filter: brightness(1.08); }
+  .btn-start:active { transform: scale(0.97); }
+  .btn-start.stop-mode { background: #ef4444; }
+  .btn-reset {
+    padding: 9px 14px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-reset:hover { background: var(--bg); }
+
+  /* 手動入力タブ */
+  .manual-card {
+    max-width: 480px;
+    margin: 0 auto 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 20px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .manual-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--ac);
+    border-radius: 16px 16px 0 0;
+  }
+  .manual-subject-name { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .manual-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .manual-label { font-size: 13px; color: var(--muted); width: 24px; flex-shrink: 0; }
+  .manual-input {
+    width: 80px;
+    padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 16px;
+    background: var(--bg); color: var(--text);
+    outline: none; text-align: right;
+  }
+  .manual-input:focus { border-color: var(--ac); }
+  .manual-unit { font-size: 13px; color: var(--muted); }
+  .manual-date-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .manual-date-label { font-size: 13px; color: var(--muted); width: 50px; flex-shrink: 0; }
+  .manual-date-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 13px;
+    background: var(--bg); color: var(--text);
+    outline: none;
+  }
+  .manual-date-input:focus { border-color: var(--ac); }
+  .manual-note-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 13px;
+    background: var(--bg); color: var(--text);
+    outline: none;
+  }
+  .manual-note-input:focus { border-color: var(--ac); }
+  .btn-add-manual {
+    width: 100%;
+    padding: 10px;
+    background: var(--ac); color: #fff;
+    border: none; border-radius: 10px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    margin-top: 4px;
+  }
+  .btn-add-manual:hover { filter: brightness(1.08); }
+  .btn-add-manual:active { transform: scale(0.97); }
+
+  /* 履歴 */
+  .log-area { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .log-toggle {
+    font-size: 12px; color: var(--muted);
+    cursor: pointer; display: flex;
+    align-items: center; gap: 4px;
+    background: none; border: none;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 0; margin-bottom: 8px;
+  }
+  .log-list { display: none; }
+  .log-list.open { display: block; }
+  .log-item {
+    display: flex; justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid #f0ede8;
+    font-size: 12px;
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-left { color: var(--muted); }
+  .log-note { font-size: 11px; color: #9b9a94; margin-top: 2px; }
+  .log-right { display: flex; align-items: center; gap: 8px; }
+  .log-time { font-family: 'DM Mono', monospace; font-weight: 500; color: var(--text); }
+  .btn-log-del {
+    font-size: 11px; color: #c0bfb8;
+    background: none; border: none; cursor: pointer;
+    padding: 2px 4px;
+  }
+  .btn-log-del:hover { color: #ef4444; }
+
+  /* 進捗タブ */
+  .summary-card {
+    max-width: 480px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+  }
+  .summary-title {
+    font-size: 12px; font-weight: 700;
+    color: var(--muted); letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  .total-bar-track { height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .total-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="app-title">📚 税理士試験 学習タイマー</div>
+  <div class="app-sub">目標時間まで積み上げよう</div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('timer', this)">⏱ タイマー</button>
+  <button class="tab-btn" onclick="switchTab('manual', this)">✏️ 手動入力</button>
+  <button class="tab-btn" onclick="switchTab('summary', this)">📊 進捗</button>
+</div>
+
+<div class="tab-content active" id="tab-timer">
+  <div class="subjects-grid" id="subjects-grid"></div>
+</div>
+
+<div class="tab-content" id="tab-manual">
+  <div id="manual-forms"></div>
+</div>
+
+<div class="tab-content" id="tab-summary">
+  <div class="summary-card">
+    <div class="summary-title">学習進捗サマリー</div>
+    <div id="summary-bars"></div>
+  </div>
+</div>
+
+<script>
+const SUBJECTS = [
+  { id: 'zaimu',   name: '財務諸表論', goal: 450, ac: '#2563b0', track: '#dbeafe', badgeBg: '#dbeafe', badgeColor: '#1d4ed8', badge: '理論+計算' },
+  { id: 'shohi',   name: '消費税法',   goal: 300, ac: '#0e9966', track: '#dcfce7', badgeBg: '#dcfce7', badgeColor: '#047857', badge: '計算中心' },
+  { id: 'daigaku', name: '大学院関連', goal: 200, ac: '#7c3aed', track: '#ede9fe', badgeBg: '#ede9fe', badgeColor: '#5b21b6', badge: '論文・研究' },
+];
+
+let state = {};
+let intervals = {};
+let logOpen = {};
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadState() {
+  const raw = localStorage.getItem('tax_study_v3');
+  if (raw) { try { state = JSON.parse(raw); } catch(e) { state = {}; } }
+  SUBJECTS.forEach(s => {
+    if (!state[s.id]) state[s.id] = { totalSec: 0, running: false, startedAt: null, logs: [] };
+    if (!state[s.id].logs) state[s.id].logs = [];
+    state[s.id].running = false;
+    state[s.id].startedAt = null;
+  });
+}
+
+function saveState() {
+  localStorage.setItem('tax_study_v3', JSON.stringify(state));
+}
+
+function fmt(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function fmtH(sec) { return (sec / 3600).toFixed(1); }
+function pct(sec, goal) { return Math.min(100, Math.round(sec / 3600 / goal * 100)); }
+function fmtLog(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if (h > 0 && m > 0) return `${h}時間${m}分`;
+  if (h > 0) return `${h}時間`;
+  return `${m}分`;
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'summary') renderSummary();
+  if (name === 'manual') renderManual();
+}
+
+/* ── タイマータブ ── */
+function renderTimerTab() {
+  const grid = document.getElementById('subjects-grid');
+  grid.innerHTML = '';
+  SUBJECTS.forEach(s => {
+    const st = state[s.id];
+    const p = pct(st.totalSec, s.goal);
+    const running = st.running;
+    const card = document.createElement('div');
+    card.className = 'subject-card' + (running ? ' running' : '');
+    card.style.cssText = `--ac:${s.ac};--track-bg:${s.track};--badge-bg:${s.badgeBg};--badge-color:${s.badgeColor}`;
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="subject-name">${s.name}</span>
+        <span class="subject-badge">${s.badge}</span>
+      </div>
+      <div class="timer-display${running ? ' running-text' : ''}" id="timer-${s.id}">${fmt(st.totalSec)}</div>
+      <div class="hours-row">
+        <span class="hours-done">${fmtH(st.totalSec)}</span>
+        <span class="hours-sep"> / </span>
+        <span class="hours-total">${s.goal}</span>
+        <span class="hours-unit">時間</span>
+        <span style="margin-left:auto;font-size:12px;font-weight:700;color:${s.ac}">${p}%</span>
+      </div>
+      <div class="progress-area">
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" style="width:${p}%"></div>
+        </div>
+        <div class="progress-labels">
+          <span>目標まで ${Math.max(0, (s.goal - st.totalSec / 3600)).toFixed(1)}時間</span>
+          <span>目標 ${s.goal}h</span>
+        </div>
+      </div>
+      <div class="card-controls">
+        <button class="btn-start${running ? ' stop-mode' : ''}" onclick="toggleTimer('${s.id}')">
+          ${running ? '⏹ 一時停止' : (st.totalSec > 0 ? '▶ 再開' : '▶ 開始')}
+        </button>
+        <button class="btn-reset" onclick="resetSubject('${s.id}')">リセット</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function updateTimerDisplay(id) {
+  const el = document.getElementById('timer-' + id);
+  if (el) el.textContent = fmt(state[id].totalSec);
+}
+
+function toggleTimer(id) {
+  const st = state[id];
+  if (st.running) {
+    clearInterval(intervals[id]);
+    st.running = false; st.startedAt = null;
+    saveState(); renderTimerTab();
+  } else {
+    SUBJECTS.forEach(s => {
+      if (state[s.id].running && s.id !== id) {
+        clearInterval(intervals[s.id]);
+        state[s.id].running = false; state[s.id].startedAt = null;
+      }
+    });
+    st.running = true; st.startedAt = Date.now();
+    renderTimerTab();
+    intervals[id] = setInterval(() => {
+      state[id].totalSec += 1;
+      updateTimerDisplay(id);
+      if (state[id].totalSec % 30 === 0) saveState();
+    }, 1000);
+  }
+}
+
+function resetSubject(id) {
+  if (!confirm('このタイマーをリセットしますか？（ログ記録は残ります）')) return;
+  if (state[id].running) { clearInterval(intervals[id]); state[id].running = false; }
+  state[id].totalSec = 0;
+  saveState(); renderTimerTab();
+}
+
+/* ── 手動入力タブ ── */
+function renderManual() {
+  const container = document.getElementById('manual-forms');
+  container.innerHTML = '';
+  SUBJECTS.forEach(s => {
+    const st = state[s.id];
+    const logs = st.logs || [];
+    const isOpen = logOpen[s.id];
+    const logItems = logs.slice().reverse().slice(0, 30);
+
+    const card = document.createElement('div');
+    card.className = 'manual-card';
+    card.style.cssText = `--ac:${s.ac}`;
+
+    const logHTML = logItems.length
+      ? logItems.map((l, i) => `
+          <div class="log-item">
+            <div class="log-left">
+              <div>${l.date || '日付なし'}</div>
+              ${l.note ? `<div class="log-note">${l.note}</div>` : ''}
+            </div>
+            <div class="log-right">
+              <span class="log-time">+${fmtLog(l.sec)}</span>
+              <button class="btn-log-del" onclick="deleteLog('${s.id}', ${logs.length - 1 - i})">✕</button>
+            </div>
+          </div>`).join('')
+      : '<div style="font-size:12px;color:#9b9a94;padding:4px 0">まだ記録がありません</div>';
+
+    card.innerHTML = `
+      <div class="manual-subject-name">${s.name}</div>
+      <div class="manual-row">
+        <span class="manual-label">時間</span>
+        <input class="manual-input" type="number" id="mh-${s.id}" min="0" value="0" placeholder="0">
+        <span class="manual-unit">時間</span>
+      </div>
+      <div class="manual-row">
+        <span class="manual-label">分</span>
+        <input class="manual-input" type="number" id="mm-${s.id}" min="0" max="59" value="0" placeholder="0">
+        <span class="manual-unit">分</span>
+      </div>
+      <div class="manual-date-row">
+        <span class="manual-date-label">日付</span>
+        <input class="manual-date-input" type="date" id="md-${s.id}" value="${todayStr()}">
+      </div>
+      <div style="margin-bottom:12px">
+        <input class="manual-note-input" type="text" id="mn-${s.id}" placeholder="メモ（例：第3章 理論問題）" maxlength="40">
+      </div>
+      <button class="btn-add-manual" onclick="addManual('${s.id}')">＋ 追加する</button>
+      <div class="log-area">
+        <button class="log-toggle" onclick="toggleLog('${s.id}')">
+          <span id="log-arrow-${s.id}">${isOpen ? '▼' : '▶'}</span>
+          記録履歴（${logs.length}件）
+        </button>
+        <div class="log-list${isOpen ? ' open' : ''}" id="log-list-${s.id}">
+          ${logHTML}
+        </div>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function addManual(id) {
+  const h = parseInt(document.getElementById('mh-' + id).value) || 0;
+  const m = parseInt(document.getElementById('mm-' + id).value) || 0;
+  const date = document.getElementById('md-' + id).value;
+  const note = document.getElementById('mn-' + id).value.trim();
+  const sec = h * 3600 + m * 60;
+  if (sec <= 0) { alert('時間または分を入力してください'); return; }
+  state[id].totalSec += sec;
+  if (!state[id].logs) state[id].logs = [];
+  state[id].logs.push({ sec, date, note });
+  saveState();
+  renderManual();
+  renderTimerTab();
+}
+
+function deleteLog(id, idx) {
+  if (!confirm('この記録を削除しますか？')) return;
+  const log = state[id].logs[idx];
+  state[id].totalSec = Math.max(0, state[id].totalSec - log.sec);
+  state[id].logs.splice(idx, 1);
+  saveState();
+  renderManual();
+  renderTimerTab();
+}
+
+function toggleLog(id) {
+  logOpen[id] = !logOpen[id];
+  const list = document.getElementById('log-list-' + id);
+  const arrow = document.getElementById('log-arrow-' + id);
+  if (list) list.classList.toggle('open', logOpen[id]);
+  if (arrow) arrow.textContent = logOpen[id] ? '▼' : '▶';
+}
+
+/* ── 進捗タブ ── */
+function renderSummary() {
+  const el = document.getElementById('summary-bars');
+  el.innerHTML = '';
+  SUBJECTS.forEach(s => {
+    const st = state[s.id];
+    const p = pct(st.totalSec, s.goal);
+    const row = document.createElement('div');
+    row.style.marginBottom = '16px';
+    row.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
+        <span style="font-size:13px;font-weight:700">${s.name}</span>
+        <span style="font-size:11px;color:#6b6a64;font-family:'DM Mono',monospace">${fmtH(st.totalSec)}h / ${s.goal}h</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 40px;align-items:center;gap:10px">
+        <div class="total-bar-track">
+          <div class="total-bar-fill" style="width:${p}%;background:${s.ac}"></div>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:${s.ac};text-align:right;font-family:'DM Mono',monospace">${p}%</span>
+      </div>`;
+    el.appendChild(row);
+  });
+
+  const totalSec = SUBJECTS.reduce((a, s) => a + state[s.id].totalSec, 0);
+  const totalGoal = SUBJECTS.reduce((a, s) => a + s.goal, 0);
+  const totalP = Math.min(100, Math.round(totalSec / 3600 / totalGoal * 100));
+
+  const totalRow = document.createElement('div');
+  totalRow.style.cssText = 'border-top:1px solid #e5e4df;padding-top:14px;margin-top:4px';
+  totalRow.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
+      <span style="font-size:13px;font-weight:700">合計</span>
+      <span style="font-size:11px;color:#6b6a64;font-family:'DM Mono',monospace">${fmtH(totalSec)}h / ${totalGoal}h</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 40px;align-items:center;gap:10px">
+      <div class="total-bar-track">
+        <div class="total-bar-fill" style="width:${totalP}%;background:linear-gradient(90deg,#2563b0,#7c3aed)"></div>
+      </div>
+      <span style="font-size:12px;font-weight:700;text-align:right;font-family:'DM Mono',monospace">${totalP}%</span>
+    </div>`;
+  el.appendChild(totalRow);
+}
+
+loadState();
+renderTimerTab();
+</script>
+</body>
+</html>
